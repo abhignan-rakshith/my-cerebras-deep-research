@@ -80,6 +80,15 @@ const App = () => {
   const [showExaKey, setShowExaKey] = useState(false);
   const [showCerebrasKey, setShowCerebrasKey] = useState(false);
   const [apiKeysConfigured, setApiKeysConfigured] = useState(false);
+
+  // Model Selection
+  const [selectedModel, setSelectedModel] = useState('llama-3.3-70b');
+
+  // Admin Access Control
+  const [showSecretPrompt, setShowSecretPrompt] = useState(true);
+  const [secretCode, setSecretCode] = useState('');
+  const [isAdminAccess, setIsAdminAccess] = useState(false);
+  const [secretError, setSecretError] = useState('');
   
   // Activity timeline - each action becomes a tab
   const [activityTabs, setActivityTabs] = useState<Array<{
@@ -126,6 +135,34 @@ const App = () => {
     lastUpdate: null
   });
   
+  // Available Cerebras models
+  const availableModels = [
+    {
+      id: 'llama-3.3-70b',
+      name: 'Llama 3.3 70B',
+      description: 'Most capable, best for complex analysis',
+      recommended: true
+    },
+    {
+      id: 'llama-3.1-8b',
+      name: 'Llama 3.1 8B',
+      description: 'Fastest, good for simple tasks',
+      recommended: false
+    },
+    {
+      id: 'qwen-3-32b',
+      name: 'Qwen 3 32B',
+      description: 'Balanced performance and speed',
+      recommended: false
+    },
+    {
+      id: 'llama-4-scout-17b-16e-instruct',
+      name: 'Llama 4 Scout 17B',
+      description: 'Experimental model with advanced capabilities',
+      recommended: false
+    }
+  ];
+
   // Research settings - optimized for 40-50+ sources
   const maxLayers = 4;
   const sourcesPerLayer = 20;
@@ -136,41 +173,52 @@ const App = () => {
     "How can AI help solve climate change challenges?"
   ];
 
-  // Load API keys from environment variables or localStorage on component mount
+  // Load API keys and check admin access on component mount
   useEffect(() => {
-    // First try to get API keys from environment variables
-    const envExaKey = import.meta.env.VITE_EXA_API_KEY;
-    const envCerebrasKey = import.meta.env.VITE_CEREBRAS_API_KEY;
+    // Check if user has previous admin access
+    const savedAdminAccess = localStorage.getItem('admin_access');
 
-    // Fallback to localStorage if environment variables aren't available
-    const savedExaKey = localStorage.getItem('exa_api_key');
-    const savedCerebrasKey = localStorage.getItem('cerebras_api_key');
+    if (savedAdminAccess === 'true') {
+      // User has admin access, auto-load environment variables
+      setIsAdminAccess(true);
+      setShowSecretPrompt(false);
 
-    // Use environment variables if available, otherwise use saved keys
-    const exaKey = envExaKey || savedExaKey;
-    const cerebrasKey = envCerebrasKey || savedCerebrasKey;
+      const envExaKey = import.meta.env.VITE_EXA_API_KEY;
+      const envCerebrasKey = import.meta.env.VITE_CEREBRAS_API_KEY;
 
-    if (exaKey) {
-      setExaApiKey(exaKey);
+      if (envExaKey && envCerebrasKey) {
+        setExaApiKey(envExaKey);
+        setCerebrasApiKey(envCerebrasKey);
+        setApiKeysConfigured(true);
+        ResearchAPI.setApiKeys(envExaKey, envCerebrasKey);
+      }
+    } else if (savedAdminAccess === 'false') {
+      // User explicitly chose public access, skip secret prompt
+      setIsAdminAccess(false);
+      setShowSecretPrompt(false);
+
+      // Load from localStorage only
+      const savedExaKey = localStorage.getItem('exa_api_key');
+      const savedCerebrasKey = localStorage.getItem('cerebras_api_key');
+
+      if (savedExaKey) setExaApiKey(savedExaKey);
+      if (savedCerebrasKey) setCerebrasApiKey(savedCerebrasKey);
+
+      const configured = !!(savedExaKey && savedCerebrasKey);
+      setApiKeysConfigured(configured);
+
+      if (configured) {
+        ResearchAPI.setApiKeys(savedExaKey!, savedCerebrasKey!);
+      }
+    } else {
+      // First time user, show secret prompt
+      setShowSecretPrompt(true);
     }
-    if (cerebrasKey) {
-      setCerebrasApiKey(cerebrasKey);
-    }
 
-    const configured = !!(exaKey && cerebrasKey);
-    setApiKeysConfigured(configured);
-
-    // Set API keys in the ResearchAPI if both are available
-    if (configured) {
-      ResearchAPI.setApiKeys(exaKey!, cerebrasKey!);
-    }
-
-    // If using environment variables, also save to localStorage for settings display
-    if (envExaKey && !savedExaKey) {
-      localStorage.setItem('exa_api_key', envExaKey);
-    }
-    if (envCerebrasKey && !savedCerebrasKey) {
-      localStorage.setItem('cerebras_api_key', envCerebrasKey);
+    // Load selected model from localStorage
+    const savedModel = localStorage.getItem('cerebras_model');
+    if (savedModel) {
+      setSelectedModel(savedModel);
     }
   }, []);
 
@@ -198,9 +246,58 @@ const App = () => {
   const updateApiKeysConfigured = (exaKey: string, cerebrasKey: string) => {
     const configured = !!(exaKey.trim() && cerebrasKey.trim());
     setApiKeysConfigured(configured);
-    
+
     // Update the ResearchAPI with the new keys
     ResearchAPI.setApiKeys(exaKey.trim(), cerebrasKey.trim());
+  };
+
+  // Handle model selection change
+  const handleModelChange = (model: string) => {
+    setSelectedModel(model);
+    localStorage.setItem('cerebras_model', model);
+  };
+
+  // Handle secret code verification
+  const handleSecretCodeSubmit = () => {
+    const adminSecret = import.meta.env.VITE_ADMIN_SECRET;
+
+    if (secretCode.trim() === adminSecret && adminSecret) {
+      setIsAdminAccess(true);
+      setShowSecretPrompt(false);
+      setSecretError('');
+
+      // Load admin API keys from environment variables
+      const envExaKey = import.meta.env.VITE_EXA_API_KEY;
+      const envCerebrasKey = import.meta.env.VITE_CEREBRAS_API_KEY;
+
+      if (envExaKey && envCerebrasKey) {
+        setExaApiKey(envExaKey);
+        setCerebrasApiKey(envCerebrasKey);
+        setApiKeysConfigured(true);
+        ResearchAPI.setApiKeys(envExaKey, envCerebrasKey);
+
+        // Save to localStorage for settings display
+        localStorage.setItem('exa_api_key', envExaKey);
+        localStorage.setItem('cerebras_api_key', envCerebrasKey);
+        localStorage.setItem('admin_access', 'true');
+      }
+    } else {
+      setSecretError('Invalid secret code');
+    }
+  };
+
+  // Handle continuing without secret code (public access)
+  const handleContinueWithoutCode = () => {
+    setIsAdminAccess(false);
+    setShowSecretPrompt(false);
+    localStorage.setItem('admin_access', 'false');
+  };
+
+  // Handle Enter key press for secret code
+  const handleSecretKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      handleSecretCodeSubmit();
+    }
   };
 
   const addActivityTab = (
@@ -982,12 +1079,31 @@ const App = () => {
                           {showCerebrasKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
-                      <button 
+                      <button
                         className="mt-2 text-xs text-orange-400 hover:text-orange-300 underline"
                         onClick={() => window.open('https://cloud.cerebras.ai?utm_source=deepresearchdemo', '_blank')}
                       >
                         Get API Key →
                       </button>
+                    </div>
+
+                    {/* Model Selection */}
+                    <div>
+                      <label className="block text-white text-sm font-medium font-space-grotesk mb-2">AI Model</label>
+                      <select
+                        value={selectedModel}
+                        onChange={(e) => handleModelChange(e.target.value)}
+                        className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white text-sm focus:outline-none focus:border-orange-400 [&>option]:bg-gray-800 [&>option]:text-white"
+                      >
+                        {availableModels.map((model) => (
+                          <option key={model.id} value={model.id}>
+                            {model.name} - {model.description} {model.recommended ? '(Recommended)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="mt-2 text-xs text-white/60 font-space-grotesk">
+                        Current: {availableModels.find(m => m.id === selectedModel)?.name} - {availableModels.find(m => m.id === selectedModel)?.description}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1415,6 +1531,40 @@ const App = () => {
                        </div>
                      </div>
 
+                     {/* Model Selection */}
+                     <div className="self-stretch flex flex-col justify-start items-start gap-4">
+                       <div className="w-full justify-start text-white text-base font-medium font-['Space_Grotesk'] leading-tight">AI Model Selection</div>
+
+                       <div className="self-stretch flex flex-col justify-start items-start gap-2">
+                         <div className="self-stretch inline-flex justify-between items-center">
+                           <div className="flex-1 justify-start text-white text-sm font-light font-['Space_Grotesk'] leading-tight">Cerebras Model</div>
+                         </div>
+                         <div className="self-stretch px-3.5 py-3 bg-gradient-to-b from-white/10 to-white/0 rounded-xl shadow-[inset_0px_0px_10px_2px_rgba(255,255,255,0.32)] outline outline-1 outline-offset-[-1px] outline-white/10">
+                           <select
+                             value={selectedModel}
+                             onChange={(e) => handleModelChange(e.target.value)}
+                             className="w-full bg-transparent border-none outline-none text-white text-sm font-medium font-['Space_Grotesk'] leading-tight [&>option]:bg-gray-800 [&>option]:text-white"
+                           >
+                             {availableModels.map((model) => (
+                               <option key={model.id} value={model.id}>
+                                 {model.name} - {model.description} {model.recommended ? '(Recommended)' : ''}
+                               </option>
+                             ))}
+                           </select>
+                         </div>
+
+                         {/* Model info */}
+                         <div className="self-stretch px-3 py-2 rounded-lg bg-gradient-to-r from-blue-500/10 to-blue-600/5 border border-blue-400/20">
+                           <div className="text-blue-300 text-xs font-medium font-['Space_Grotesk'] mb-1">
+                             {availableModels.find(m => m.id === selectedModel)?.name}
+                           </div>
+                           <div className="text-white/70 text-xs font-light font-['Space_Grotesk']">
+                             {availableModels.find(m => m.id === selectedModel)?.description}
+                           </div>
+                         </div>
+                       </div>
+                     </div>
+
                      {/* Model Usage Info */}
                      {/* <div className="self-stretch flex flex-col justify-start items-start gap-4"> */}
                        {/* <div className="w-full justify-start text-white text-base font-medium font-['Space_Grotesk'] leading-tight">Model Configuration</div> */}
@@ -1468,6 +1618,52 @@ const App = () => {
          </div>
                </div>
 
+      {/* Secret Code Popup */}
+      {showSecretPrompt && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-gradient-to-b from-white/15 to-white/5 rounded-2xl shadow-[inset_0px_0px_20px_4px_rgba(255,255,255,0.32)] outline outline-1 outline-offset-[-1px] outline-white/20 backdrop-blur-[20px] p-6 sm:p-8 max-w-lg mx-auto">
+            <div className="text-center">
+              <div className="text-white text-2xl font-bold font-space-grotesk leading-tight mb-4">
+                🔐 Admin Access
+              </div>
+              <div className="text-white/80 text-sm font-light font-space-grotesk leading-normal mb-6">
+                Enter the admin secret code to use pre-configured API keys, or continue as a public user to enter your own keys.
+              </div>
+
+              <div className="mb-6">
+                <input
+                  type="password"
+                  value={secretCode}
+                  onChange={(e) => setSecretCode(e.target.value)}
+                  onKeyPress={handleSecretKeyPress}
+                  placeholder="Enter secret code..."
+                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-orange-400 transition-colors"
+                />
+                {secretError && (
+                  <div className="mt-2 text-red-400 text-xs font-space-grotesk">
+                    {secretError}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                <button
+                  className="px-6 py-3 bg-gradient-to-b from-gray-600 to-gray-700 rounded-lg shadow-[inset_0px_0px_2px_1px_rgba(255,255,255,0.25)] text-white text-sm font-medium font-space-grotesk leading-tight hover:from-gray-500 hover:to-gray-600 transition-all"
+                  onClick={handleContinueWithoutCode}
+                >
+                  Continue without code
+                </button>
+                <button
+                  className="px-6 py-3 bg-gradient-to-b from-[#F05A28] to-[#E04A18] rounded-lg shadow-[inset_0px_0px_2px_1px_rgba(255,255,255,0.25)] text-white text-sm font-medium font-space-grotesk leading-tight hover:from-[#FF6A38] hover:to-[#F05A28] transition-all"
+                  onClick={handleSecretCodeSubmit}
+                >
+                  Verify Code
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Error/Timeout Popup */}
       {(showTimeoutPopup || researchError) && (

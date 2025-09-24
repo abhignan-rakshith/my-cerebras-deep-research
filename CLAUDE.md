@@ -48,18 +48,26 @@ This is a comprehensive AI research platform that uses multiple specialized agen
 
 ### Configuration
 
-**API Keys**: The application supports two methods for API key configuration:
+**API Keys**: The application supports multiple configuration methods with admin access control:
 
-1. **Environment Variables** (Recommended for development/deployment):
+1. **Admin Access** (Environment Variables):
+   - `VITE_ADMIN_SECRET` - Secret code for admin access (optional)
    - `VITE_EXA_API_KEY` - Exa API key for web search and content extraction
    - `VITE_CEREBRAS_API_KEY` - Cerebras API key for AI analysis and synthesis
-   - Create a `.env` file from `.env.example` for local development
-   - Set environment variables in Netlify dashboard for production
+   - When admin enters correct secret code, automatically loads environment API keys
+   - Admin access is remembered in localStorage for subsequent visits
 
-2. **Settings Panel** (User override):
-   - Users can manually enter/change API keys through the Settings tab
-   - Keys are stored in browser localStorage and take precedence over environment defaults
-   - Useful for users who want to use their own API keys temporarily
+2. **Public Access** (Manual Entry):
+   - Users click "Continue without code" on landing page
+   - Must manually enter API keys through Settings tab
+   - Keys are stored in browser localStorage
+   - Ideal for users with their own API accounts
+
+3. **Access Control Flow**:
+   - **First Visit**: Secret code prompt appears on landing page
+   - **Admin**: Enters secret → Auto-loads env vars → Full access
+   - **Public**: Skips/wrong code → Must provide own API keys → Limited to localStorage
+   - **Returning Users**: Choice is remembered, appropriate flow is loaded automatically
 
 ### Build Configuration
 

@@ -59,16 +59,20 @@ yarn dev
 
 ### Configuration
 
-**Option 1: Environment Variables (Recommended)**
+**Option 1: Environment Variables with Admin Access (Recommended for Deployment)**
 1. Copy `.env.example` to `.env`
-2. Add your API keys to the `.env` file:
+2. Set your environment variables:
+   - `VITE_ADMIN_SECRET`: Your secret admin code (optional)
    - `VITE_EXA_API_KEY`: For web search and content extraction ([get one here](https://exa.ai))
    - `VITE_CEREBRAS_API_KEY`: For AI analysis and synthesis ([get one here](https://cerebras.ai))
+3. **Admin Access**: Enter your secret code on the landing page to use pre-configured API keys
+4. **Public Access**: Click "Continue without code" for users to enter their own API keys
 
-**Option 2: Settings Panel**
+**Option 2: Manual Configuration**
 1. Open the application in your browser
-2. Go to the Settings tab in the right sidebar
-3. Manually enter your API keys (stored in browser localStorage)
+2. Click "Continue without code" on the landing page
+3. Go to the Settings tab in the right sidebar
+4. Manually enter your API keys (stored in browser localStorage)
 
 ## 🏗️ Architecture
 
@@ -155,9 +159,14 @@ Choose between available Cerebras models:
 2. Set build command: `yarn build`
 3. Set publish directory: `dist`
 4. **Add environment variables** in Netlify dashboard:
+   - `VITE_ADMIN_SECRET`: Your secret admin code (for privileged access)
    - `VITE_EXA_API_KEY`: Your Exa API key
    - `VITE_CEREBRAS_API_KEY`: Your Cerebras API key
 5. Deploy automatically triggers on git push
+
+**Usage after deployment:**
+- **You (Admin)**: Enter your secret code → Instant access with pre-configured API keys
+- **Public Users**: Click "Continue without code" → Must provide their own API keys
 
 ### Manual Deployment
 ```bash
