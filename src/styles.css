@@ -16,11 +16,11 @@
   }
   
   .gradient-text {
-    @apply bg-gradient-to-r from-orange-600 to-red-600 bg-clip-text text-transparent;
+    @apply bg-gradient-to-r from-green-500 to-green-600 bg-clip-text text-transparent;
   }
   
   .search-input-focus {
-    @apply focus:ring-2 focus:ring-orange-500 focus:border-transparent;
+    @apply focus:ring-2 focus:ring-green-500 focus:border-transparent;
   }
   
   /* Mobile menu animations */
