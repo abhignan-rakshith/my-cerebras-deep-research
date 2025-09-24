@@ -43,19 +43,32 @@ A comprehensive research platform that uses multiple AI agents to conduct in-dep
 git clone <your-repo-url>
 cd multi-agent-research
 
-# Install dependencies
-npm install
+# Install dependencies using Yarn (required)
+yarn install
+
+# Copy environment variables template
+cp .env.example .env
+
+# Add your API keys to .env file
+# VITE_EXA_API_KEY=your_exa_api_key_here
+# VITE_CEREBRAS_API_KEY=your_cerebras_api_key_here
 
 # Start development server
-npm run dev
+yarn dev
 ```
 
 ### Configuration
+
+**Option 1: Environment Variables (Recommended)**
+1. Copy `.env.example` to `.env`
+2. Add your API keys to the `.env` file:
+   - `VITE_EXA_API_KEY`: For web search and content extraction ([get one here](https://exa.ai))
+   - `VITE_CEREBRAS_API_KEY`: For AI analysis and synthesis ([get one here](https://cerebras.ai))
+
+**Option 2: Settings Panel**
 1. Open the application in your browser
-2. Go to the Settings tab
-3. Add your API keys:
-   - **Exa API Key**: For web search and content extraction
-   - **Cerebras API Key**: For AI analysis and synthesis
+2. Go to the Settings tab in the right sidebar
+3. Manually enter your API keys (stored in browser localStorage)
 
 ## 🏗️ Architecture
 
@@ -139,13 +152,16 @@ Choose between available Cerebras models:
 
 ### Netlify (Recommended)
 1. Connect your GitHub repository to Netlify
-2. Set build command: `npm run build`
+2. Set build command: `yarn build`
 3. Set publish directory: `dist`
-4. Add environment variables for default API keys (optional)
+4. **Add environment variables** in Netlify dashboard:
+   - `VITE_EXA_API_KEY`: Your Exa API key
+   - `VITE_CEREBRAS_API_KEY`: Your Cerebras API key
+5. Deploy automatically triggers on git push
 
 ### Manual Deployment
 ```bash
-npm run build
+yarn build
 # Upload dist/ folder to your hosting provider
 ```
 

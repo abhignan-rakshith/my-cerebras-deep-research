@@ -6,7 +6,7 @@ import { JSX } from 'react/jsx-runtime';
 
 const App = () => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState('settings'); // Default to settings tab
+  const [activeTab, setActiveTab] = useState('activity'); // Default to activity tab
   const [hasSearched, setHasSearched] = useState(false);
   const [currentSearch, setCurrentSearch] = useState('');
   const [progress, setProgress] = useState(0);
@@ -105,8 +105,6 @@ const App = () => {
   // Track last added tab type to prevent duplicates
   const lastAddedTabType = useRef<string | null>(null);
   
-  // API key notification state
-  const [showApiKeyNotification, setShowApiKeyNotification] = useState(false);
   
   // Add new state for enhanced visibility
   const [agentStatuses, setAgentStatuses] = useState<{[key: string]: {
@@ -138,24 +136,41 @@ const App = () => {
     "How can AI help solve climate change challenges?"
   ];
 
-  // Load API keys from localStorage on component mount
+  // Load API keys from environment variables or localStorage on component mount
   useEffect(() => {
+    // First try to get API keys from environment variables
+    const envExaKey = import.meta.env.VITE_EXA_API_KEY;
+    const envCerebrasKey = import.meta.env.VITE_CEREBRAS_API_KEY;
+
+    // Fallback to localStorage if environment variables aren't available
     const savedExaKey = localStorage.getItem('exa_api_key');
     const savedCerebrasKey = localStorage.getItem('cerebras_api_key');
-    
-    if (savedExaKey) {
-      setExaApiKey(savedExaKey);
+
+    // Use environment variables if available, otherwise use saved keys
+    const exaKey = envExaKey || savedExaKey;
+    const cerebrasKey = envCerebrasKey || savedCerebrasKey;
+
+    if (exaKey) {
+      setExaApiKey(exaKey);
     }
-    if (savedCerebrasKey) {
-      setCerebrasApiKey(savedCerebrasKey);
+    if (cerebrasKey) {
+      setCerebrasApiKey(cerebrasKey);
     }
-    
-    const configured = !!(savedExaKey && savedCerebrasKey);
+
+    const configured = !!(exaKey && cerebrasKey);
     setApiKeysConfigured(configured);
-    
+
     // Set API keys in the ResearchAPI if both are available
     if (configured) {
-      ResearchAPI.setApiKeys(savedExaKey!, savedCerebrasKey!);
+      ResearchAPI.setApiKeys(exaKey!, cerebrasKey!);
+    }
+
+    // If using environment variables, also save to localStorage for settings display
+    if (envExaKey && !savedExaKey) {
+      localStorage.setItem('exa_api_key', envExaKey);
+    }
+    if (envCerebrasKey && !savedCerebrasKey) {
+      localStorage.setItem('cerebras_api_key', envCerebrasKey);
     }
   }, []);
 
@@ -221,13 +236,6 @@ const App = () => {
 
   const handleSearch = async () => {
     if (searchQuery.trim() && !isResearching) {
-      // Check if API keys are configured
-      if (!apiKeysConfigured) {
-        setResearchError('Please configure your API keys in the Settings tab before starting research.');
-        setActiveTab('settings'); // Switch to settings tab
-        return;
-      }
-
       const query = searchQuery.trim();
       setCurrentSearch(query);
       setHasSearched(true);
@@ -329,13 +337,6 @@ const App = () => {
   const handleSuggestedSearch = async (question: string) => {
     if (!isResearching) {
       setSearchQuery(question);
-      
-      // Check if API keys are configured
-      if (!apiKeysConfigured) {
-        setResearchError('Please configure your API keys in the Settings tab before starting research.');
-        setActiveTab('settings'); // Switch to settings tab
-        return;
-      }
 
       const query = question.trim();
       setCurrentSearch(query);
@@ -474,14 +475,6 @@ const App = () => {
     };
     checkHealth();
     
-    // Show API key notification after a brief delay if keys aren't configured
-    const timer = setTimeout(() => {
-      if (!apiKeysConfigured) {
-        setShowApiKeyNotification(true);
-      }
-    }, 2000);
-    
-    return () => clearTimeout(timer);
   }, [apiKeysConfigured]);
 
   // No fake progress animation - progress is updated only via real API updates
@@ -751,7 +744,7 @@ const App = () => {
       <div className="w-[300px] sm:w-[400px] md:w-[500px] lg:w-[642.87px] h-[500px] sm:h-[700px] md:h-[800px] lg:h-[895.30px] left-[10%] sm:left-[15%] md:left-[30%] lg:left-[962.30px] top-[-100px] sm:top-[-186px] absolute origin-top-left rotate-[25.32deg] bg-gradient-to-br from-[#F05A28]/10 to-[#E04A18]/0 blur-3xl" />
 
       {/* Navigation */}
-      <div className="w-full px-4 sm:px-6 md:px-12 lg:px-24 py-3 md:py-4 left-0 top-0 absolute bg-white/0 border-b border-white/10 backdrop-blur-[50px] flex justify-between items-center overflow-hidden z-30">
+      <div className="w-full px-4 sm:px-6 md:px-12 lg:px-24 py-3 md:py-4 left-0 top-0 absolute bg-white/0 border-b border-white/10 backdrop-blur-[50px] flex justify-between items-center overflow-hidden z-40">
         <div className="text-white/95 text-lg md:text-xl font-medium font-space-grotesk leading-tight">
           Cerebras Deep Research
         </div>
@@ -1164,7 +1157,7 @@ const App = () => {
            </div>
 
            {/* Desktop Sidebar */}
-           <div className="hidden md:block fixed right-0 top-16 md:top-20 bottom-0 w-80 lg:w-96 bg-gradient-to-br from-[#F05A28]/10 via-[#F05A28]/0 to-[#E04A18]/5 backdrop-blur-[20px] border-l border-white/20 z-20">
+           <div className="fixed right-0 top-16 md:top-20 bottom-0 w-80 lg:w-96 bg-gradient-to-br from-[#F05A28]/20 via-[#F05A28]/10 to-[#E04A18]/15 backdrop-blur-[25px] border-l border-white/30 z-30" style={{display: 'block'}}>
              <div className="flex flex-col h-full p-4 lg:p-6">
                {/* Desktop tab navigation */}
                <div className="flex justify-center items-center mb-6">
@@ -1475,68 +1468,6 @@ const App = () => {
          </div>
                </div>
 
-      {/* API Key Setup Notification */}
-      {showApiKeyNotification && !apiKeysConfigured && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-gradient-to-b from-white/15 to-white/5 rounded-2xl shadow-[inset_0px_0px_20px_4px_rgba(255,255,255,0.32)] outline outline-1 outline-offset-[-1px] outline-white/20 backdrop-blur-[20px] p-6 sm:p-8 max-w-lg mx-auto">
-            <div className="text-center">
-              <div className="text-white text-xl font-bold font-space-grotesk leading-tight mb-4">
-                🚀 Get Started with Cerebras Deep Research
-              </div>
-              <div className="text-white/80 text-sm font-light font-space-grotesk leading-normal mb-6">
-                To use this AI research system, you'll need API keys from both services. Don't worry - both offer free tiers to get started!
-              </div>
-              
-              <div className="flex flex-col gap-3 mb-6">
-                <div className="flex items-center justify-between p-3 bg-gradient-to-r from-blue-500/20 to-blue-600/10 rounded-lg border border-blue-400/30">
-                  <div className="text-left">
-                    <div className="text-blue-300 text-sm font-medium">Exa Search API</div>
-                    <div className="text-white/70 text-xs">Web search & content</div>
-                  </div>
-                  <button 
-                    className="px-3 sm:px-4 py-2 bg-gradient-to-r from-[#F05A28] to-[#E04A18] hover:from-[#FF6A38] hover:to-[#F05A28] rounded-lg text-white text-xs font-medium transition-all hover:scale-105"
-                    onClick={() => window.open('https://exa.ai/?utm_source=cerebras-research', '_blank')}
-                  >
-                    Get Free Key →
-                  </button>
-                </div>
-                
-                <div className="flex items-center justify-between p-3 bg-gradient-to-r from-orange-500/20 to-red-500/10 rounded-lg border border-orange-400/30">
-                  <div className="text-left">
-                    <div className="text-orange-300 text-sm font-medium">Cerebras Cloud API</div>
-                    <div className="text-white/70 text-xs">AI inference & analysis</div>
-                  </div>
-                  <button 
-                    className="px-3 sm:px-4 py-2 bg-gradient-to-r from-[#F05A28] to-[#E04A18] hover:from-[#FF6A38] hover:to-[#F05A28] rounded-lg text-white text-xs font-medium transition-all hover:scale-105"
-                    onClick={() => window.open('https://cloud.cerebras.ai?utm_source=deepresearchdemo', '_blank')}
-                  >
-                    Get Free Key →
-                  </button>
-                </div>
-              </div>
-              
-              <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                <button 
-                  className="px-4 sm:px-6 py-3 bg-gradient-to-b from-gray-600 to-gray-700 rounded-lg shadow-[inset_0px_0px_2px_1px_rgba(255,255,255,0.25)] text-white text-sm font-medium font-space-grotesk leading-tight hover:from-gray-500 hover:to-gray-600 transition-all"
-                  onClick={() => setShowApiKeyNotification(false)}
-                >
-                  I'll Set This Up Later
-                </button>
-                <button 
-                  className="px-4 sm:px-6 py-3 bg-gradient-to-b from-[#F05A28] to-[#E04A18] rounded-lg shadow-[inset_0px_0px_2px_1px_rgba(255,255,255,0.25)] text-white text-sm font-medium font-space-grotesk leading-tight hover:from-[#FF6A38] hover:to-[#F05A28] transition-all"
-                  onClick={() => {
-                    setActiveTab('settings');
-                    setShowApiKeyNotification(false);
-                    setIsMobileSidebarOpen(true);
-                  }}
-                >
-                  Go to Settings
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Error/Timeout Popup */}
       {(showTimeoutPopup || researchError) && (
