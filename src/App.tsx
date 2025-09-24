@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowRight, ArrowUpRight, ChevronDown, Eye, EyeOff, Menu, X, Copy, Download, Check } from 'lucide-react';
 import './styles.css';
-import { ResearchAPI, ResearchResult, LayerSummary, ResearchSource, ProgressUpdate } from './api';
+import { ResearchAPI, ResearchResult, LayerSummary, ResearchSource, ProgressUpdate, AgentConfig } from './api';
 import { JSX } from 'react/jsx-runtime';
 
 const App = () => {
@@ -87,6 +87,84 @@ const App = () => {
 
   // Model Selection
   const [selectedModel, setSelectedModel] = useState('llama-3.3-70b');
+
+  // Agent Configuration System
+
+  const defaultAgentConfigs: AgentConfig[] = [
+    {
+      id: 1,
+      name: "Core Researcher",
+      specialization: "Core concepts and fundamental principles",
+      description: "Focuses on foundational knowledge, definitions, and basic principles",
+      enabled: true
+    },
+    {
+      id: 2,
+      name: "Innovation Tracker",
+      specialization: "Latest developments and recent breakthroughs",
+      description: "Tracks recent advances, cutting-edge research, and emerging discoveries",
+      enabled: true
+    },
+    {
+      id: 3,
+      name: "Market Analyst",
+      specialization: "Key players, companies, and market dynamics",
+      description: "Analyzes industry leaders, competitive landscape, and market trends",
+      enabled: true
+    },
+    {
+      id: 4,
+      name: "Future Strategist",
+      specialization: "Future implications and emerging trends",
+      description: "Explores potential outcomes, predictions, and long-term implications",
+      enabled: true
+    },
+    {
+      id: 5,
+      name: "Technical Expert",
+      specialization: "Technical implementation and methodologies",
+      description: "Examines technical approaches, tools, frameworks, and implementation details",
+      enabled: false
+    },
+    {
+      id: 6,
+      name: "Case Study Specialist",
+      specialization: "Case studies and real-world applications",
+      description: "Reviews practical examples, use cases, and real-world implementations",
+      enabled: false
+    },
+    {
+      id: 7,
+      name: "Critical Analyst",
+      specialization: "Challenges, limitations, and criticisms",
+      description: "Identifies problems, limitations, criticisms, and areas for improvement",
+      enabled: false
+    },
+    {
+      id: 8,
+      name: "Comparative Researcher",
+      specialization: "Comparative analysis and alternatives",
+      description: "Compares different approaches, alternatives, and competing solutions",
+      enabled: false
+    },
+    {
+      id: 9,
+      name: "Historical Contextualist",
+      specialization: "Historical context and evolution",
+      description: "Traces development history, evolution, and historical significance",
+      enabled: false
+    },
+    {
+      id: 10,
+      name: "Policy Analyst",
+      specialization: "Regulatory, ethical, and societal impact",
+      description: "Examines regulations, ethics, social implications, and policy considerations",
+      enabled: false
+    }
+  ];
+
+  const [agentConfigs, setAgentConfigs] = useState<AgentConfig[]>(defaultAgentConfigs);
+  const [agentCount, setAgentCount] = useState(4);
 
   // Admin Access Control
   const [showSecretPrompt, setShowSecretPrompt] = useState(true);
@@ -224,6 +302,22 @@ const App = () => {
     if (savedModel) {
       setSelectedModel(savedModel);
     }
+
+    // Load agent configuration from localStorage
+    const savedAgentConfig = localStorage.getItem('agent_config');
+    if (savedAgentConfig) {
+      try {
+        const parsedConfig = JSON.parse(savedAgentConfig);
+        if (Array.isArray(parsedConfig) && parsedConfig.length > 0) {
+          setAgentConfigs(parsedConfig);
+          // Calculate agent count from enabled agents
+          const enabledCount = parsedConfig.filter((agent: AgentConfig) => agent.enabled).length;
+          setAgentCount(enabledCount);
+        }
+      } catch (error) {
+        console.warn('Invalid agent config in localStorage, using defaults');
+      }
+    }
   }, []);
 
   // Save API keys to localStorage when they change
@@ -259,6 +353,45 @@ const App = () => {
   const handleModelChange = (model: string) => {
     setSelectedModel(model);
     localStorage.setItem('cerebras_model', model);
+  };
+
+  // Agent Configuration Management
+  const handleAgentToggle = (agentId: number) => {
+    const updatedConfigs = agentConfigs.map(agent =>
+      agent.id === agentId ? { ...agent, enabled: !agent.enabled } : agent
+    );
+    setAgentConfigs(updatedConfigs);
+
+    // Update agent count
+    const enabledCount = updatedConfigs.filter(agent => agent.enabled).length;
+    setAgentCount(enabledCount);
+
+    // Save to localStorage
+    localStorage.setItem('agent_config', JSON.stringify(updatedConfigs));
+  };
+
+  const handleAgentCountChange = (count: number) => {
+    // Enable first 'count' agents and disable the rest
+    const updatedConfigs = agentConfigs.map((agent, index) => ({
+      ...agent,
+      enabled: index < count
+    }));
+    setAgentConfigs(updatedConfigs);
+    setAgentCount(count);
+
+    // Save to localStorage
+    localStorage.setItem('agent_config', JSON.stringify(updatedConfigs));
+  };
+
+  const resetAgentConfig = () => {
+    setAgentConfigs(defaultAgentConfigs);
+    setAgentCount(4);
+    localStorage.setItem('agent_config', JSON.stringify(defaultAgentConfigs));
+  };
+
+  // Get enabled agents for research
+  const getEnabledAgents = () => {
+    return agentConfigs.filter(agent => agent.enabled);
   };
 
   // Handle secret code verification
@@ -368,7 +501,8 @@ const App = () => {
         const result = await ResearchAPI.performResearch({
           query,
           max_layers: maxLayers,
-          sources_per_layer: sourcesPerLayer
+          sources_per_layer: sourcesPerLayer,
+          agents: getEnabledAgents()
         }, (update: ProgressUpdate) => {
           // Reset timer on each update
           setLastActivityTime(new Date());
@@ -470,7 +604,8 @@ const App = () => {
         const result = await ResearchAPI.performResearch({
           query,
           max_layers: maxLayers,
-          sources_per_layer: sourcesPerLayer
+          sources_per_layer: sourcesPerLayer,
+          agents: getEnabledAgents()
         }, (update: ProgressUpdate) => {
           // Reset timer on each update
           setLastActivityTime(new Date());
@@ -1748,6 +1883,95 @@ ${researchResult.all_sources.map((source, index) =>
                            <div className="text-white/70 text-xs font-light font-['Space_Grotesk']">
                              {availableModels.find(m => m.id === selectedModel)?.description}
                            </div>
+                         </div>
+                       </div>
+                     </div>
+
+                     {/* Research Agents Configuration */}
+                     <div className="self-stretch flex flex-col justify-start items-start gap-4">
+                       <div className="w-full justify-start text-white text-base font-medium font-['Space_Grotesk'] leading-tight">Research Agents Configuration</div>
+
+                       {/* Agent Count Selector */}
+                       <div className="self-stretch flex flex-col justify-start items-start gap-2">
+                         <div className="self-stretch inline-flex justify-between items-center">
+                           <div className="flex-1 justify-start text-white text-sm font-light font-['Space_Grotesk'] leading-tight">Number of Agents</div>
+                           <div className="text-green-400 text-sm font-medium font-['Space_Grotesk']">{agentCount}/10</div>
+                         </div>
+                         <div className="self-stretch px-3.5 py-3 bg-gradient-to-b from-white/10 to-white/0 rounded-xl shadow-[inset_0px_0px_10px_2px_rgba(255,255,255,0.32)] outline outline-1 outline-offset-[-1px] outline-white/10">
+                           <select
+                             value={agentCount}
+                             onChange={(e) => handleAgentCountChange(Number(e.target.value))}
+                             className="w-full bg-transparent border-none outline-none text-white text-sm font-medium font-['Space_Grotesk'] leading-tight [&>option]:bg-gray-800 [&>option]:text-white"
+                           >
+                             {[...Array(10)].map((_, i) => (
+                               <option key={i + 1} value={i + 1}>
+                                 {i + 1} Agent{i !== 0 ? 's' : ''}
+                               </option>
+                             ))}
+                           </select>
+                         </div>
+                       </div>
+
+                       {/* Individual Agent Controls */}
+                       <div className="self-stretch flex flex-col justify-start items-start gap-3">
+                         <div className="text-white text-sm font-light font-['Space_Grotesk'] leading-tight">Individual Agent Controls</div>
+                         <div className="self-stretch flex flex-col gap-2 max-h-60 overflow-y-auto">
+                           {agentConfigs.map((agent) => (
+                             <div key={agent.id} className="self-stretch px-3 py-2.5 bg-gradient-to-b from-white/5 to-white/0 rounded-lg border border-white/10 hover:border-green-400/30 transition-colors">
+                               <div className="flex items-start justify-between gap-3">
+                                 <div className="flex-1 min-w-0">
+                                   <div className="flex items-center gap-2 mb-1">
+                                     <span className="text-white text-sm font-medium font-['Space_Grotesk']">
+                                       {agent.name}
+                                     </span>
+                                     <span className={`text-xs px-1.5 py-0.5 rounded ${agent.enabled ? 'bg-green-500/20 text-green-400' : 'bg-gray-500/20 text-gray-400'} font-['Space_Grotesk']`}>
+                                       {agent.enabled ? 'Enabled' : 'Disabled'}
+                                     </span>
+                                   </div>
+                                   <div className="text-white/60 text-xs font-light font-['Space_Grotesk'] leading-tight mb-1">
+                                     {agent.specialization}
+                                   </div>
+                                   <div className="text-white/40 text-xs font-light font-['Space_Grotesk'] leading-tight">
+                                     {agent.description}
+                                   </div>
+                                 </div>
+                                 <div className="flex-shrink-0">
+                                   <button
+                                     onClick={() => handleAgentToggle(agent.id)}
+                                     className={`w-10 h-6 rounded-full transition-colors ${
+                                       agent.enabled
+                                         ? 'bg-green-500 hover:bg-green-400'
+                                         : 'bg-gray-600 hover:bg-gray-500'
+                                     }`}
+                                   >
+                                     <div className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                                       agent.enabled ? 'translate-x-5' : 'translate-x-1'
+                                     }`}></div>
+                                   </button>
+                                 </div>
+                               </div>
+                             </div>
+                           ))}
+                         </div>
+                       </div>
+
+                       {/* Reset Button */}
+                       <div className="self-stretch flex justify-center">
+                         <button
+                           onClick={resetAgentConfig}
+                           className="px-4 py-2 bg-gradient-to-b from-gray-600/50 to-gray-700/50 rounded-lg border border-gray-500/30 text-white text-sm font-medium font-['Space_Grotesk'] hover:from-gray-500/50 hover:to-gray-600/50 transition-all"
+                         >
+                           Reset to Default (4 Agents)
+                         </button>
+                       </div>
+
+                       {/* Info Card */}
+                       <div className="self-stretch px-3 py-2 rounded-lg bg-gradient-to-r from-green-500/10 to-green-600/5 border border-green-400/20">
+                         <div className="text-green-300 text-xs font-medium font-['Space_Grotesk'] mb-1">
+                           Agent Configuration
+                         </div>
+                         <div className="text-white/70 text-xs font-light font-['Space_Grotesk'] leading-normal">
+                           More agents provide broader research coverage but increase cost and time. Fewer agents focus on core areas for faster results.
                          </div>
                        </div>
                      </div>

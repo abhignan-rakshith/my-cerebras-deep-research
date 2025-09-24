@@ -6,10 +6,19 @@
 
 const API_BASE_URL = '/api'; // Keep for compatibility but won't be used
 
+export interface AgentConfig {
+  id: number;
+  name: string;
+  specialization: string;
+  description: string;
+  enabled: boolean;
+}
+
 export interface ResearchRequest {
   query: string;
   max_layers?: number;
   sources_per_layer?: number;
+  agents?: AgentConfig[];
 }
 
 export interface ResearchSource {
@@ -1186,7 +1195,8 @@ class LeadResearcher {
 
   async orchestrateResearch(
     query: string,
-    onProgress: (update: ProgressUpdate) => void
+    onProgress: (update: ProgressUpdate) => void,
+    agentConfigs?: AgentConfig[]
   ): Promise<ResearchResult> {
     const startTime = Date.now();
     this.globalSeenUrls.clear();
@@ -1230,18 +1240,46 @@ class LeadResearcher {
       streaming_sources: []
     });
 
-    // Create 4 specialist agents with different focus areas
-    const tasks = [
-      'Core concepts and fundamental principles',
-      'Latest developments and recent breakthroughs', 
-      'Key players, companies, and market dynamics',
-      'Future implications and emerging trends'
+    // Use provided agent configurations or default to original 4 agents
+    const defaultAgentConfigs: AgentConfig[] = [
+      {
+        id: 1,
+        name: "Core Researcher",
+        specialization: "Core concepts and fundamental principles",
+        description: "Focuses on foundational knowledge, definitions, and basic principles",
+        enabled: true
+      },
+      {
+        id: 2,
+        name: "Innovation Tracker",
+        specialization: "Latest developments and recent breakthroughs",
+        description: "Tracks recent advances, cutting-edge research, and emerging discoveries",
+        enabled: true
+      },
+      {
+        id: 3,
+        name: "Market Analyst",
+        specialization: "Key players, companies, and market dynamics",
+        description: "Analyzes industry leaders, competitive landscape, and market trends",
+        enabled: true
+      },
+      {
+        id: 4,
+        name: "Future Strategist",
+        specialization: "Future implications and emerging trends",
+        description: "Explores potential outcomes, predictions, and long-term implications",
+        enabled: true
+      }
     ];
 
-    const agents = tasks.map((task, index) => new SpecialistAgent(
-      `agent_${index + 1}`,
-      `Research Agent ${index + 1}`,
-      task,
+    const activeAgentConfigs = agentConfigs ?
+      agentConfigs.filter(agent => agent.enabled) :
+      defaultAgentConfigs;
+
+    const agents = activeAgentConfigs.map((agentConfig) => new SpecialistAgent(
+      `agent_${agentConfig.id}`,
+      agentConfig.name,
+      agentConfig.specialization,
       this.exaService,
       this.cerebrasService,
       this.globalSeenUrls
@@ -1261,10 +1299,11 @@ class LeadResearcher {
     let completedAgents = 0;
     
     // Initialize all agent activities as pending
-    agents.forEach((_, i) => {
+    agents.forEach((agent, i) => {
+      const agentConfig = activeAgentConfigs[i];
       activityUpdates.push({
-        id: `agent_${i + 1}`,
-        title: `Agent ${i + 1}: ${tasks[i]}`,
+        id: `agent_${agentConfig.id}`,
+        title: `${agentConfig.name}: ${agentConfig.specialization}`,
         content: `Waiting to start...`,
         timestamp: new Date().toISOString(),
         type: 'processing',
@@ -1292,10 +1331,10 @@ class LeadResearcher {
     console.log('🚀 Starting parallel agent execution...');
     
     const agentPromises = agents.map(async (agent, i) => {
-      const task = tasks[i];
-      
+      const agentConfig = activeAgentConfigs[i];
+
       // Mark this agent as active and start its progress
-      const agentActivityIndex = activityUpdates.findIndex(activity => activity.id === `agent_${i + 1}`);
+      const agentActivityIndex = activityUpdates.findIndex(activity => activity.id === `agent_${agentConfig.id}`);
       if (agentActivityIndex !== -1) {
         activityUpdates[agentActivityIndex] = {
           ...activityUpdates[agentActivityIndex],
@@ -1322,7 +1361,7 @@ class LeadResearcher {
       });
 
       try {
-        const result = await agent.executeTask(query, task, (agentUpdate) => {
+        const result = await agent.executeTask(query, agentConfig.specialization, (agentUpdate) => {
           // Update individual agent progress bar during execution
           const agentActivityIndex = activityUpdates.findIndex(activity => activity.id === `agent_${i + 1}`);
           
@@ -1566,7 +1605,7 @@ class LeadResearcher {
         sources_found: allSources.length,
         key_findings: summary.substring(0, 500),
         confidence_gaps: [],
-        queries_used: tasks
+        queries_used: activeAgentConfigs.map(config => config.specialization)
       }],
       all_sources: allSources,
       final_synthesis: summary,
@@ -2206,7 +2245,7 @@ class ResearchAPI {
     request: ResearchRequest,
     onProgress: (update: ProgressUpdate) => void
   ): Promise<ResearchResult> {
-    return this.leadResearcher.orchestrateResearch(request.query, onProgress);
+    return this.leadResearcher.orchestrateResearch(request.query, onProgress, request.agents);
   }
 }
 
