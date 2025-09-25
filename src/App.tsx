@@ -1376,6 +1376,93 @@ ${researchResult.all_sources.map((source, index) =>
                         Current: {availableModels.find(m => m.id === selectedModel)?.name} - {availableModels.find(m => m.id === selectedModel)?.description}
                       </div>
                     </div>
+
+                    {/* Research Agents Configuration */}
+                    <div className="space-y-4">
+                      <div className="text-white text-sm font-medium font-space-grotesk">Research Agents Configuration</div>
+
+                      {/* Agent Count Selector */}
+                      <div className="space-y-2">
+                        <div className="flex justify-between items-center">
+                          <div className="text-white text-sm font-light font-space-grotesk">Number of Agents</div>
+                          <div className="text-green-400 text-sm font-medium font-space-grotesk">{agentCount}/10</div>
+                        </div>
+                        <select
+                          value={agentCount}
+                          onChange={(e) => handleAgentCountChange(Number(e.target.value))}
+                          className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white text-sm focus:outline-none focus:border-green-400 [&>option]:bg-gray-800 [&>option]:text-white"
+                        >
+                          {[...Array(10)].map((_, i) => (
+                            <option key={i + 1} value={i + 1}>
+                              {i + 1} Agent{i !== 0 ? 's' : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Individual Agent Controls */}
+                      <div className="space-y-3">
+                        <div className="text-white text-sm font-light font-space-grotesk">Individual Agent Controls</div>
+                        <div className="space-y-2 max-h-60 overflow-y-auto">
+                          {agentConfigs.map((agent) => (
+                            <div key={agent.id} className="p-3 bg-white/5 rounded-lg border border-white/10 hover:border-green-400/30 transition-colors">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <span className="text-white text-sm font-medium font-space-grotesk">
+                                      {agent.name}
+                                    </span>
+                                    <span className={`text-xs px-1.5 py-0.5 rounded ${agent.enabled ? 'bg-green-500/20 text-green-400' : 'bg-gray-500/20 text-gray-400'} font-space-grotesk`}>
+                                      {agent.enabled ? 'Enabled' : 'Disabled'}
+                                    </span>
+                                  </div>
+                                  <div className="text-white/60 text-xs font-light font-space-grotesk mb-1">
+                                    {agent.specialization}
+                                  </div>
+                                  <div className="text-white/40 text-xs font-light font-space-grotesk">
+                                    {agent.description}
+                                  </div>
+                                </div>
+                                <div className="flex-shrink-0">
+                                  <button
+                                    onClick={() => handleAgentToggle(agent.id)}
+                                    className={`w-10 h-6 rounded-full transition-colors ${
+                                      agent.enabled
+                                        ? 'bg-green-500 hover:bg-green-400'
+                                        : 'bg-gray-600 hover:bg-gray-500'
+                                    }`}
+                                  >
+                                    <div className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                                      agent.enabled ? 'translate-x-5' : 'translate-x-1'
+                                    }`}></div>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Reset Button */}
+                      <div className="flex justify-center">
+                        <button
+                          onClick={resetAgentConfig}
+                          className="px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white text-sm font-medium font-space-grotesk hover:bg-white/20 transition-all"
+                        >
+                          Reset to Default (4 Agents)
+                        </button>
+                      </div>
+
+                      {/* Info Card */}
+                      <div className="px-3 py-2 rounded-lg bg-gradient-to-r from-green-500/10 to-green-600/5 border border-green-400/20">
+                        <div className="text-green-300 text-xs font-medium font-space-grotesk mb-1">
+                          Agent Configuration
+                        </div>
+                        <div className="text-white/70 text-xs font-light font-space-grotesk">
+                          More agents provide broader research coverage but increase cost and time. Fewer agents focus on core areas for faster results.
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1595,7 +1682,7 @@ ${researchResult.all_sources.map((source, index) =>
            </div>
 
            {/* Desktop Sidebar */}
-           <div className="fixed right-0 top-16 md:top-20 bottom-0 w-80 lg:w-96 bg-gradient-to-br from-[#00ff41]/20 via-[#00ff41]/10 to-[#00cc33]/15 backdrop-blur-[25px] border-l border-white/30 z-30" style={{display: 'block'}}>
+           <div className="hidden md:block fixed right-0 top-16 md:top-20 bottom-0 w-80 lg:w-96 bg-gradient-to-br from-[#00ff41]/20 via-[#00ff41]/10 to-[#00cc33]/15 backdrop-blur-[25px] border-l border-white/30 z-30">
              <div className="flex flex-col h-full p-4 lg:p-6">
                {/* Desktop tab navigation */}
                <div className="flex justify-center items-center mb-6">
